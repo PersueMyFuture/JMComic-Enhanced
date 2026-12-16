@@ -26,6 +26,14 @@ public final class Patcher {
             ",\\(0,[\\w$]+\\.jsx\\)\\([\\w$]+\\.qh,\\{path:\"/games\",element:\\(0,[\\w$]+\\.jsx\\)\\([\\w$]+,\\{\\}\\)\\}\\)");
     private static final Pattern ERROR_ALERT_WEB = Pattern.compile(
             "onClick:\\(\\)=>\\{window\\.open\\(([\\w$]+),\"_blank\"\\)\\},children:([\\w$]+)\\(\"http\\.webpage\"\\)");
+    private static final Pattern SPEED_TEST_COOLDOWN = Pattern.compile(
+            "(const\\s+[\\w$]+=\"speedTestUsage\",[\\w$]+)=1e4");
+    private static final Pattern SPEED_TEST_LIMIT = Pattern.compile(
+            "([\\w$]+)=([\\w$]+)\\.count>=30");
+    private static final Pattern SPEED_TEST_REMAINING = Pattern.compile(
+            "remaining:30-([\\w$]+)\\.count");
+    private static final Pattern SPEED_TEST_HINT = Pattern.compile(
+            "speed_test_remaining_hint\":\"[^\"]*\"");
 
     private static final String PARSE_ORIGINAL = "r.data=JSON.parse(e),s=!0;";
     private static final String PARSE_PATCHED =
@@ -588,6 +596,17 @@ public final class Patcher {
                 "window.addEventListener(\"jmVolumeKeyPressedDisabled\",");
     }
 
+    private static String patchSpeedTest(String s) {
+        // 个人中心-网络测速：去掉 10 秒冷却与每日 30 次限制
+        String p = s;
+        p = SPEED_TEST_COOLDOWN.matcher(p).replaceAll("$1=0");
+        p = SPEED_TEST_LIMIT.matcher(p).replaceAll("$1=!1");
+        p = SPEED_TEST_REMAINING.matcher(p).replaceAll("remaining:\"∞\"");
+        p = SPEED_TEST_HINT.matcher(p).replaceAll(
+                "speed_test_remaining_hint\":\"今日可無限次測速（無時間限制）\"");
+        return p;
+    }
+
     static String patchJs(String s) {
         String p = s;
         p = patchRouteTest(p);
@@ -595,6 +614,7 @@ public final class Patcher {
         p = patchSkipSplash(p);
         p = patchErrorAlert(p);
         p = patchVolumeKeys(p);
+        p = patchSpeedTest(p);
         p = NAV_GAMES.matcher(p).replaceAll("");
         p = NAV_MOVIES.matcher(p).replaceAll("");
         p = BANNER_GAMES.matcher(p).replaceAll("");

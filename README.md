@@ -12,6 +12,7 @@ Xposed/LSPosed 模块，适用于 JMComic3（`com.a7m3p9xv.t6qk2z8.app` / `com.J
 - 小说作品标题日语转中文
 - 网络错误弹窗「网页」按钮改为「切换路线」
 - 屏蔽音量键翻页
+- 个人中心网络测速移除 10 秒冷却与每日 30 次限制
 
 ## 原理
 Hook `AssetManager.open(String)` / `open(String,int)`，并在 OTA 热更新目录写入补丁，对 Capacitor 的
