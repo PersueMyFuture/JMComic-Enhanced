@@ -26,9 +26,8 @@ public final class Patcher {
             ",\\(0,[\\w$]+\\.jsx\\)\\([\\w$]+\\.qh,\\{path:\"/games\",element:\\(0,[\\w$]+\\.jsx\\)\\([\\w$]+,\\{\\}\\)\\}\\)");
     private static final Pattern ERROR_ALERT_WEB = Pattern.compile(
             "onClick:\\(\\)=>\\{window\\.open\\(([\\w$]+),\"_blank\"\\)\\},children:([\\w$]+)\\(\"http\\.webpage\"\\)");
-    private static final String HEADER_ICHIBAN_LINK = ",link:\"/ichiban\"}";
-    private static final String HEADER_SWITCH_ROUTE =
-            ",onClick:()=>{try{sessionStorage.removeItem(\"state\")}catch(e){}window.location.href=\"/\"}}";
+    private static final Pattern HEADER_LOGO_LINK = Pattern.compile(
+            "\\(0,([\\w$]+)\\.jsx\\)\\(([\\w$]+)\\.N_,\\{to:\"/\",children:\\(0,\\1\\.jsx\\)\\(\"img\",\\{src:\"/images/new_logo\\.webp\",alt:\"logo\",width:\"100px\",height:\"20px\",className:\"animation-click-item\"\\}\\)\\}\\)");
     private static final Pattern SPEED_TEST_COOLDOWN = Pattern.compile(
             "(const\\s+[\\w$]+=\"speedTestUsage\",[\\w$]+)=1e4");
     private static final Pattern SPEED_TEST_LIMIT = Pattern.compile(
@@ -821,9 +820,12 @@ public final class Patcher {
                 "window.location.href=\"/\"},children:\"切换路线\"");
     }
 
-    private static String patchHeaderIchibanButton(String s) {
-        // 顶栏禁漫转蛋抽奖按钮（/ichiban）→ 切换线路（回到线路选择页）
-        return s.replace(HEADER_ICHIBAN_LINK, HEADER_SWITCH_ROUTE);
+    private static String patchHeaderLogoButton(String s) {
+        // 顶栏左上角禁漫天堂 logo → 切换线路（回到线路选择页）
+        return HEADER_LOGO_LINK.matcher(s).replaceAll(
+                "(0,$1.jsx)(\"a\",{href:\"/\",onClick:()=>{try{sessionStorage.removeItem(\"state\")}" +
+                "catch(e){}window.location.href=\"/\"},children:(0,$1.jsx)(\"img\",{src:\"/images/new_logo.webp\"," +
+                "alt:\"logo\",width:\"100px\",height:\"20px\",className:\"animation-click-item\"})})");
     }
 
     private static String patchVolumeKeys(String s) {
@@ -884,7 +886,7 @@ public final class Patcher {
         p = patchOldRouteTest(p);
         p = patchSkipSplash(p);
         p = patchErrorAlert(p);
-        p = patchHeaderIchibanButton(p);
+        p = patchHeaderLogoButton(p);
         p = patchVolumeKeys(p);
         p = patchSpeedTest(p);
         p = patchHistoryRecord(p);
