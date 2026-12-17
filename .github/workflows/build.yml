@@ -54,7 +54,7 @@ jobs:
           set -euo pipefail
           TITLE="$(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M:%S')"
           TAG="$(TZ=Asia/Shanghai date +'%Y-%m-%d-%H-%M-%S')"
-          cp app/build/outputs/apk/debug/app-debug.apk JMComic-Enhanced-debug.apk
+          cp app/build/outputs/apk/debug/*.apk JMComic-Enhanced-debug.apk
           gh release create "$TAG" JMComic-Enhanced-debug.apk \
             --repo "$GITHUB_REPOSITORY" \
             --title "$TITLE" \

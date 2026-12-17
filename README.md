@@ -32,3 +32,4 @@ Hook `AssetManager.open(String)` / `open(String,int)`，并在 OTA 热更新目�
 - Xposed API 82 以本地 jar 提供：`app/libs/xposed-api-82.jar`
 - 本地构建：`./gradlew :app:assembleDebug`
 - GitHub Actions 自动构建：`.github/workflows/build.yml`
+- 构建产物为未签名 APK（`app-debug-unsigned.apk`）

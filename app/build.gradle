@@ -16,8 +16,12 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     buildTypes {
+        debug {
+            signingConfig null
+        }
         release {
             minifyEnabled false
+            signingConfig null
         }
     }
     lint {
