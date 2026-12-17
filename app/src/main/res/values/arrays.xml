@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="xposed_scope">
+        <item>com.a7m3p9xv.t6qk2z8.app</item>
+        <item>com.JMComic3.app</item>
+    </string-array>
+</resources>
