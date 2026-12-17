@@ -34,6 +34,8 @@ public final class Patcher {
             "remaining:30-([\\w$]+)\\.count");
     private static final Pattern SPEED_TEST_HINT = Pattern.compile(
             "speed_test_remaining_hint\":\"[^\"]*\"");
+    private static final Pattern HISTORY_RECORD_GATE = Pattern.compile(
+            "&&\\(\"0\"===[\\w$]+\\.app_img_shunt\\|\\|[\\w$]+\\.imgSource===[\\w$]+\\.app_img_shunt\\)");
 
     private static final String PARSE_ORIGINAL = "r.data=JSON.parse(e),s=!0;";
     private static final String PARSE_PATCHED =
@@ -607,6 +609,11 @@ public final class Patcher {
         return p;
     }
 
+    private static String patchHistoryRecord(String s) {
+        // v2.1.15 阅读器只有在图片源匹配时才上报 comic_read；去掉门控，保持旧版行为
+        return HISTORY_RECORD_GATE.matcher(s).replaceAll("&&!0");
+    }
+
     static String patchJs(String s) {
         String p = s;
         p = patchRouteTest(p);
@@ -615,6 +622,7 @@ public final class Patcher {
         p = patchErrorAlert(p);
         p = patchVolumeKeys(p);
         p = patchSpeedTest(p);
+        p = patchHistoryRecord(p);
         p = NAV_GAMES.matcher(p).replaceAll("");
         p = NAV_MOVIES.matcher(p).replaceAll("");
         p = BANNER_GAMES.matcher(p).replaceAll("");
