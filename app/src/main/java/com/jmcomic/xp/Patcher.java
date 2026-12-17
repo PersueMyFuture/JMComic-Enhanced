@@ -451,6 +451,221 @@ public final class Patcher {
                   else setInterval(inject,1000);
                 }catch(e){}
               })();
+              /* 阅读页图片长按：查看原图 / 下载原图 */
+              (function(){
+                if(window.__jmImgMenu) return;
+                window.__jmImgMenu=1;
+                function isReader(){return location.pathname.indexOf("/comic/detail/read")===0}
+                function targetImg(t){
+                  if(!t||!t.tagName) return null;
+                  var tag=t.tagName.toUpperCase();
+                  if(tag==="IMG") return t;
+                  if(tag==="CANVAS"){
+                    var p=t.previousElementSibling;
+                    if(p&&p.tagName&&p.tagName.toUpperCase()==="IMG") return p;
+                  }
+                  return null;
+                }
+                function close(id){var el=document.getElementById(id);if(el&&el.parentNode)el.parentNode.removeChild(el)}
+                function toast(msg){
+                  var el=document.getElementById("jmImgToast");
+                  if(!el){el=document.createElement("div");el.id="jmImgToast";el.style.cssText="position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;z-index:100002;max-width:80%;text-align:center";document.body.appendChild(el)}
+                  el.textContent=msg;el.style.display="block";
+                  clearTimeout(el.__t);el.__t=setTimeout(function(){el.style.display="none"},2600);
+                }
+                function unshuffle(ctx,img,slices){
+                  var w=img.naturalWidth,h=img.naturalHeight,u=h%slices,base=Math.floor(h/slices);
+                  for(var f=0;f<slices;f++){
+                    var sh=base,y=base*f,srcY=h-base*(f+1)-u;
+                    if(f===0) sh+=u; else y+=u;
+                    ctx.drawImage(img,0,srcY,w,sh,0,y,w,sh);
+                  }
+                }
+                function slicesOf(img){return parseInt(img.dataset.jmSlices||"0",10)}
+                function rebuild(img){
+                  var w=img.naturalWidth,h=img.naturalHeight;
+                  if(!w||!h) return null;
+                  var slices=slicesOf(img);
+                  if(img.dataset.noScrambleMark||!(slices>1)) return null;
+                  var c=document.createElement("canvas");c.width=w;c.height=h;
+                  try{unshuffle(c.getContext("2d"),img,slices)}catch(e){}
+                  return c;
+                }
+                function guessMime(url){
+                  var u=String(url||"").split("?")[0].split("#")[0].toLowerCase();
+                  if(u.indexOf(".png")>=0) return "image/png";
+                  if(u.indexOf(".webp")>=0) return "image/webp";
+                  if(u.indexOf(".gif")>=0) return "image/gif";
+                  return "image/jpeg";
+                }
+                function fileName(url){
+                  var s=String(url||"").split("?")[0].split("#")[0];
+                  var n=s.substring(s.lastIndexOf("/")+1);
+                  try{n=decodeURIComponent(n)}catch(e){}
+                  if(!n||n.length>80) n="jmcomic_"+Date.now();
+                  if(n.indexOf(".jpg")<0&&n.indexOf(".jpeg")<0&&n.indexOf(".png")<0&&n.indexOf(".webp")<0&&n.indexOf(".gif")<0) n=n+".jpg";
+                  return n;
+                }
+                function openViewer(img){
+                  close("jmImgMenu");close("jmImgViewer");
+                  var c=rebuild(img);
+                  var ov=document.createElement("div");ov.id="jmImgViewer";
+                  ov.style.cssText="position:fixed;inset:0;z-index:100001;background:#000;display:flex;align-items:center;justify-content:center;overflow:auto";
+                  if(c){
+                    c.style.cssText="max-width:100%;max-height:100%;width:auto;height:auto;display:block";
+                    ov.appendChild(c);
+                  }else{
+                    var im=document.createElement("img");im.src=img.src;
+                    im.style.cssText="max-width:100%;max-height:100%;width:auto;height:auto;display:block";
+                    ov.appendChild(im);
+                  }
+                  var btn=document.createElement("div");btn.textContent="×";
+                  btn.style.cssText="position:absolute;top:14px;right:16px;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:26px;line-height:34px;text-align:center;cursor:pointer;z-index:100003";
+                  btn.onclick=function(ev){ev.stopPropagation();close("jmImgViewer")};
+                  ov.appendChild(btn);
+                  ov.onclick=function(){close("jmImgViewer")};
+                  document.body.appendChild(ov);
+                }
+                function blobToBase64(blob){
+                  return new Promise(function(res,rej){
+                    var fr=new FileReader();
+                    fr.onload=function(){var s=String(fr.result||"");res(s.substring(s.indexOf(",")+1))};
+                    fr.onerror=function(){rej(new Error("读取图片失败"))};
+                    fr.readAsDataURL(blob);
+                  });
+                }
+                function saveBlob(blob,name){
+                  var FS=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Filesystem;
+                  if(FS&&FS.writeFile){
+                    return Promise.resolve().then(function(){
+                      if(FS.checkPermissions) return FS.checkPermissions();
+                    }).then(function(p){
+                      if(p&&p.publicStorage&&p.publicStorage!=="granted"&&FS.requestPermissions) return FS.requestPermissions();
+                    }).then(function(){return blobToBase64(blob)}).then(function(b64){
+                      return FS.writeFile({path:"JMComic/"+name,data:b64,directory:"DOCUMENTS",recursive:true});
+                    }).then(function(r){return "已保存到 Documents/JMComic/"+(r&&r.uri?r.uri:name)});
+                  }
+                  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+                  document.body.appendChild(a);a.click();
+                  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);
+                  return Promise.resolve("已开始下载");
+                }
+                function rawImageBlob(url){
+                  var CH=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.CapacitorHttp;
+                  if(CH&&CH.get){
+                    return CH.get({url:url,responseType:"blob"}).then(function(r){
+                      if(!r||!r.data||(r.status&&(r.status<200||r.status>=300))) throw new Error("http "+(r&&r.status));
+                      var d=r.data;
+                      if(typeof d!=="string") throw new Error("no data");
+                      var bin=atob(d),arr=new Uint8Array(bin.length);
+                      for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+                      return new Blob([arr],{type:guessMime(url)});
+                    });
+                  }
+                  return fetch(url,{mode:"cors"}).then(function(r){
+                    if(!r.ok) throw new Error("http "+r.status);
+                    return r.blob();
+                  });
+                }
+                function rebuildFromBlob(blob,slices){
+                  return new Promise(function(res,rej){
+                    var url=URL.createObjectURL(blob),im=new Image();
+                    im.onload=function(){
+                      try{
+                        var c=document.createElement("canvas");
+                        c.width=im.naturalWidth;c.height=im.naturalHeight;
+                        unshuffle(c.getContext("2d"),im,slices);
+                        URL.revokeObjectURL(url);
+                        c.toBlob(function(b){b?res(b):rej(new Error("生成图片失败"))},blob.type||"image/jpeg",0.95);
+                      }catch(e){URL.revokeObjectURL(url);rej(e)}
+                    };
+                    im.onerror=function(){URL.revokeObjectURL(url);rej(new Error("图片解码失败"))};
+                    im.src=url;
+                  });
+                }
+                function rebuildFromImage(img,slices){
+                  return new Promise(function(res,rej){
+                    var c=rebuild(img);
+                    if(!c){rej(new Error("无法生成图片"));return}
+                    try{c.toBlob(function(b){b?res(b):rej(new Error("生成图片失败"))},guessMime(img.src),0.95)}catch(e){rej(e)}
+                  });
+                }
+                function download(img){
+                  close("jmImgMenu");
+                  toast("正在下载原图…");
+                  var slices=slicesOf(img);
+                  var scrambled=!(img.dataset.noScrambleMark)&&slices>1;
+                  var job;
+                  if(scrambled){
+                    job=rawImageBlob(img.src).then(function(b){return rebuildFromBlob(b,slices)});
+                  }else{
+                    job=rawImageBlob(img.src);
+                  }
+                  job.catch(function(){
+                    if(scrambled) return rebuildFromImage(img,slices);
+                    return fetch(img.src,{mode:"cors"}).then(function(r){
+                      if(!r.ok) throw new Error("http "+r.status);
+                      return r.blob();
+                    });
+                  }).then(function(b){return saveBlob(b,fileName(img.src))})
+                    .then(function(m){toast(m)},function(e){toast("下载失败："+((e&&e.message)||e))});
+                }
+                function showMenu(img){
+                  close("jmImgMenu");close("jmImgViewer");
+                  try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}
+                  var bd=document.createElement("div");bd.id="jmImgMenu";
+                  bd.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center";
+                  var card=document.createElement("div");
+                  card.style.cssText="width:100%;max-width:520px;background:#fff;border-radius:14px 14px 0 0;padding:10px 12px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px";
+                  function btn(text,fn,color){
+                    var b=document.createElement("button");b.type="button";b.textContent=text;
+                    b.style.cssText="padding:14px;border:0;border-radius:10px;font-size:15px;background:"+(color||"#f4f4f4")+";color:"+(color?"#fff":"#222");
+                    b.onclick=function(ev){ev.stopPropagation();fn()};card.appendChild(b);
+                  }
+                  btn("查看原图",function(){openViewer(img)},"#f08a24");
+                  btn("下载原图",function(){download(img)},"#555");
+                  btn("取消",function(){close("jmImgMenu")});
+                  bd.appendChild(card);
+                  bd.onclick=function(){close("jmImgMenu")};
+                  document.body.appendChild(bd);
+                }
+                var timer=null,start=null,pressImg=null,opened=0;
+                function cancel(){if(timer){clearTimeout(timer);timer=null}start=null;pressImg=null}
+                function onDown(ev){
+                  if(!isReader()) return;
+                  if(ev.pointerType==="mouse"&&ev.button!==0) return;
+                  var im=targetImg(ev.target);
+                  if(!im) return;
+                  cancel();start={x:ev.clientX,y:ev.clientY};pressImg=im;
+                  timer=setTimeout(function(){
+                    timer=null;start=null;
+                    if(!pressImg) return;
+                    opened=Date.now();showMenu(pressImg);pressImg=null;
+                  },500);
+                }
+                function onMove(ev){
+                  if(!start) return;
+                  if(Math.abs(ev.clientX-start.x)>10||Math.abs(ev.clientY-start.y)>10) cancel();
+                }
+                document.addEventListener("pointerdown",onDown,true);
+                document.addEventListener("pointermove",onMove,true);
+                document.addEventListener("pointerup",cancel,true);
+                document.addEventListener("pointercancel",cancel,true);
+                window.addEventListener("scroll",cancel,true);
+                document.addEventListener("contextmenu",function(e){if(isReader()&&targetImg(e.target)) e.preventDefault()},true);
+                document.addEventListener("click",function(e){
+                  if(opened&&Date.now()-opened<600){
+                    var t=e.target;
+                    if(!(t&&t.closest&&t.closest("#jmImgMenu,#jmImgViewer"))){e.preventDefault();e.stopPropagation()}
+                    opened=0;
+                  }
+                },true);
+                try{
+                  var st=document.createElement("style");
+                  st.textContent="img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}";
+                  (document.head||document.documentElement).appendChild(st);
+                }catch(e){}
+              })();
             })();
             """;
 
@@ -641,6 +856,20 @@ public final class Patcher {
         return p;
     }
 
+    private static String patchScrambleMarker(String s) {
+        // 在图片解扰函数中记录当前图片的分片数，供长按菜单生成完整原图
+        if (s.contains("jmSlices=")) return s;
+        String anchor = "}(window.btoa(t),window.btoa(r));!function(e,t){";
+        int idx = s.indexOf(anchor);
+        if (idx < 0) return s;
+        String before = s.substring(Math.max(0, idx - 700), idx);
+        String varName = before.contains("else{var o=") ? "o"
+                : before.contains("else{var a=") ? "a" : null;
+        if (varName == null) return s;
+        return s.substring(0, idx) + "}(window.btoa(t),window.btoa(r));try{e.dataset.jmSlices=String(" + varName + ")}catch(_){}!function(e,t){"
+                + s.substring(idx + anchor.length());
+    }
+
     static String patchJs(String s) {
         String p = s;
         p = patchRouteTest(p);
@@ -651,6 +880,7 @@ public final class Patcher {
         p = patchSpeedTest(p);
         p = patchHistoryRecord(p);
         p = patchFastTrack(p);
+        p = patchScrambleMarker(p);
         p = NAV_GAMES.matcher(p).replaceAll("");
         p = NAV_MOVIES.matcher(p).replaceAll("");
         p = BANNER_GAMES.matcher(p).replaceAll("");
@@ -663,7 +893,20 @@ public final class Patcher {
     }
 
     static String patchHtml(String s) {
-        if (s.contains("window.__jmBackupUI")) return s;
+        // 旧版注入的脚本可被新版替换，保证模块更新后能热更新 BOOTSTRAP
+        String marker = "window.__jmSanitize";
+        int at = s.indexOf(marker);
+        if (at < 0) {
+            marker = "window.__jmImgMenu";
+            at = s.indexOf(marker);
+        }
+        if (at >= 0) {
+            int start = s.lastIndexOf("<script>", at);
+            int end = s.indexOf("</script>", at);
+            if (start >= 0 && end > start) {
+                s = s.substring(0, start) + s.substring(end + "</script>".length());
+            }
+        }
         String tag = "<script>" + BOOTSTRAP + "</script>";
         int i = s.indexOf("</head>");
         if (i >= 0) {

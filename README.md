@@ -15,6 +15,7 @@ Xposed/LSPosed 模块，适用于 JMComic3（`com.a7m3p9xv.t6qk2z8.app` / `com.J
 - 个人中心网络测速移除 10 秒冷却与每日 30 次限制
 - 修复新版阅读观看记录不上报（去除图片源门控）
 - 切换图源（阅读页与首页闪电图标弹窗）始终显示「快速通道」，首页选择后不会被阅读器/详情页重置
+- 阅读页长按图片显示菜单：查看原图、下载原图（支持解扰还原全分辨率）
 
 ## 原理
 Hook `AssetManager.open(String)` / `open(String,int)`，并在 OTA 热更新目录写入补丁，对 Capacitor 的
