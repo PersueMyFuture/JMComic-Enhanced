@@ -26,6 +26,9 @@ public final class Patcher {
             ",\\(0,[\\w$]+\\.jsx\\)\\([\\w$]+\\.qh,\\{path:\"/games\",element:\\(0,[\\w$]+\\.jsx\\)\\([\\w$]+,\\{\\}\\)\\}\\)");
     private static final Pattern ERROR_ALERT_WEB = Pattern.compile(
             "onClick:\\(\\)=>\\{window\\.open\\(([\\w$]+),\"_blank\"\\)\\},children:([\\w$]+)\\(\"http\\.webpage\"\\)");
+    private static final String HEADER_ICHIBAN_LINK = ",link:\"/ichiban\"}";
+    private static final String HEADER_SWITCH_ROUTE =
+            ",onClick:()=>{try{sessionStorage.removeItem(\"state\")}catch(e){}window.location.href=\"/\"}}";
     private static final Pattern SPEED_TEST_COOLDOWN = Pattern.compile(
             "(const\\s+[\\w$]+=\"speedTestUsage\",[\\w$]+)=1e4");
     private static final Pattern SPEED_TEST_LIMIT = Pattern.compile(
@@ -818,6 +821,11 @@ public final class Patcher {
                 "window.location.href=\"/\"},children:\"切换路线\"");
     }
 
+    private static String patchHeaderIchibanButton(String s) {
+        // 顶栏禁漫转蛋抽奖按钮（/ichiban）→ 切换线路（回到线路选择页）
+        return s.replace(HEADER_ICHIBAN_LINK, HEADER_SWITCH_ROUTE);
+    }
+
     private static String patchVolumeKeys(String s) {
         // 让阅读器收不到音量键事件，避免翻页；原生侧再由 MainHook 交回系统音量键处理
         return s.replace("window.addEventListener(\"volumeKeyPressed\",",
@@ -876,6 +884,7 @@ public final class Patcher {
         p = patchOldRouteTest(p);
         p = patchSkipSplash(p);
         p = patchErrorAlert(p);
+        p = patchHeaderIchibanButton(p);
         p = patchVolumeKeys(p);
         p = patchSpeedTest(p);
         p = patchHistoryRecord(p);
