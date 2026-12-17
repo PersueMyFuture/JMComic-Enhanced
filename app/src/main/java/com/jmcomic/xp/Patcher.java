@@ -39,6 +39,14 @@ public final class Patcher {
     private static final Pattern FAST_TRACK_GATE = Pattern.compile(
             "if\\(1===\\(null===[\\w$]+\\|\\|void 0===[\\w$]+\\?void 0:[\\w$]+\\.is_cn\\)\\)"
                     + "(?=\\{const [\\w$]+=\\[\\{title:[\\w$]+\\(\"modal\\.fast_track\"\\))");
+    private static final Pattern HOME_SOURCE_LIST = Pattern.compile(
+            "(Array\\.isArray\\(([\\w$]+)\\.app_shunts\\)&&)\\2\\.app_shunts\\.map\\(");
+    private static final Pattern SOURCE_HIGHLIGHT = Pattern.compile(
+            "\\(Number\\(([\\w$]+)\\)\\|\\|1\\)===([\\w$]+)\\.key");
+    private static final Pattern READER_RANDOM_SOURCE = Pattern.compile(
+            "if\\(null!==([\\w$]+)&&void 0!==\\1&&\\1\\.length\\)\\{const ([\\w$]+)=String\\(\\1\\[Math\\.floor\\(Math\\.random\\(\\)\\*\\1\\.length\\)\\]\\.key\\)");
+    private static final Pattern DETAIL_EXPRESS_RESET = Pattern.compile(
+            "\\(0,[\\w$]+\\.useEffect\\)\\(\\(\\(\\)=>\\{[\\w$]+\\(\\)\\}\\),\\[[\\w$]+\\.express\\]\\),");
 
     private static final String PARSE_ORIGINAL = "r.data=JSON.parse(e),s=!0;";
     private static final String PARSE_PATCHED =
@@ -619,7 +627,18 @@ public final class Patcher {
 
     private static String patchFastTrack(String s) {
         // 切换图源列表始终包含「快速通道」，不再受 is_cn 限制
-        return FAST_TRACK_GATE.matcher(s).replaceAll("if(!0)");
+        String p = FAST_TRACK_GATE.matcher(s).replaceAll("if(!0)");
+        // 首页闪电图标弹窗的图源列表也补上「快速通道」
+        p = HOME_SOURCE_LIST.matcher(p).replaceAll(
+                "$1[{title:\"快速通道\",key:0},...$2.app_shunts].map(");
+        // key 0 也能正确高亮
+        p = SOURCE_HIGHLIGHT.matcher(p).replaceAll("Number(void 0===$1?\"1\":$1)===$2.key");
+        // 阅读器初始化时若已选快速通道（express=on），不再随机覆盖图源
+        p = READER_RANDOM_SOURCE.matcher(p).replaceAll(
+                "if(null!==$1&&void 0!==$1&&$1.length&&\"on\"!==t.express){const $2=String($1[Math.floor(Math.random()*$1.length)].key)");
+        // 新版详情页挂载时会把快速通道重置为普通图源，移除该重置以支持首页选择
+        p = DETAIL_EXPRESS_RESET.matcher(p).replaceAll("");
+        return p;
     }
 
     static String patchJs(String s) {
