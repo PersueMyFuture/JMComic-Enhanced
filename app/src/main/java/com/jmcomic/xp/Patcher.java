@@ -36,6 +36,9 @@ public final class Patcher {
             "speed_test_remaining_hint\":\"[^\"]*\"");
     private static final Pattern HISTORY_RECORD_GATE = Pattern.compile(
             "&&\\(\"0\"===[\\w$]+\\.app_img_shunt\\|\\|[\\w$]+\\.imgSource===[\\w$]+\\.app_img_shunt\\)");
+    private static final Pattern FAST_TRACK_GATE = Pattern.compile(
+            "if\\(1===\\(null===[\\w$]+\\|\\|void 0===[\\w$]+\\?void 0:[\\w$]+\\.is_cn\\)\\)"
+                    + "(?=\\{const [\\w$]+=\\[\\{title:[\\w$]+\\(\"modal\\.fast_track\"\\))");
 
     private static final String PARSE_ORIGINAL = "r.data=JSON.parse(e),s=!0;";
     private static final String PARSE_PATCHED =
@@ -614,6 +617,11 @@ public final class Patcher {
         return HISTORY_RECORD_GATE.matcher(s).replaceAll("&&!0");
     }
 
+    private static String patchFastTrack(String s) {
+        // 切换图源列表始终包含「快速通道」，不再受 is_cn 限制
+        return FAST_TRACK_GATE.matcher(s).replaceAll("if(!0)");
+    }
+
     static String patchJs(String s) {
         String p = s;
         p = patchRouteTest(p);
@@ -623,6 +631,7 @@ public final class Patcher {
         p = patchVolumeKeys(p);
         p = patchSpeedTest(p);
         p = patchHistoryRecord(p);
+        p = patchFastTrack(p);
         p = NAV_GAMES.matcher(p).replaceAll("");
         p = NAV_MOVIES.matcher(p).replaceAll("");
         p = BANNER_GAMES.matcher(p).replaceAll("");
